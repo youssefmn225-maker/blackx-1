@@ -12,6 +12,8 @@ import {
 } from 'framer-motion';
 import { ArrowRight, X } from 'lucide-react';
 import ElectricLogo from './ElectricLogo';
+import type { SocialChannelSettings, SocialPlatformId } from '../types';
+import { DEFAULT_PROFILE_SETTINGS } from '../backend/projectStorage';
 
 interface BrandIconProps {
   size?: number;
@@ -114,8 +116,21 @@ function FacebookOfficialIcon({ size = 28 }: BrandIconProps) {
   );
 }
 
-interface SocialCardConfig {
-  id: string;
+export function SocialBrandIcon({ id, size = 28 }: { id: SocialPlatformId; size?: number }) {
+  switch (id) {
+    case 'whatsapp':
+      return <WhatsAppOfficialIcon size={size} />;
+    case 'instagram':
+      return <InstagramOfficialIcon size={size} />;
+    case 'telegram':
+      return <TelegramOfficialIcon size={size} />;
+    case 'facebook':
+      return <FacebookOfficialIcon size={size} />;
+  }
+}
+
+export interface SocialCardConfig {
+  id: SocialPlatformId;
   title: string;
   subtitle: string;
   color: string;
@@ -125,48 +140,31 @@ interface SocialCardConfig {
   Icon: ComponentType<BrandIconProps>;
 }
 
-const SOCIAL_CARDS: SocialCardConfig[] = [
-  {
-    id: 'whatsapp',
-    title: 'WhatsApp',
-    subtitle: 'محادثة فورية واستشارات سريعة للمشاريع عبر واتساب.',
+const SOCIAL_BRAND_META: Record<
+  SocialPlatformId,
+  { color: string; gradient: string; Icon: ComponentType<BrandIconProps> }
+> = {
+  whatsapp: {
     color: '#25D366',
     gradient: '#25D366, #128C7E',
-    cta: 'تواصل واتساب',
-    href: 'https://wa.me/201098765432?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8b%20%D8%A8%D9%84%D8%A7%D9%83%20%D8%A5%D9%83%D8%B3',
     Icon: WhatsAppOfficialIcon,
   },
-  {
-    id: 'instagram',
-    title: 'Instagram',
-    subtitle: 'معرض الهويات البصرية وواجهات المستخدم وكواليس العمل.',
+  instagram: {
     color: '#E1306C',
     gradient: '#E1306C, #F77737',
-    cta: 'زيارة إنستجرام',
-    href: 'https://instagram.com',
     Icon: InstagramOfficialIcon,
   },
-  {
-    id: 'telegram',
-    title: 'Telegram',
-    subtitle: 'الدعم الفني المباشر واستقبال استفسارات المشاريع فوراً.',
+  telegram: {
     color: '#229ED9',
     gradient: '#229ED9, #38BDF8',
-    cta: 'مراسلة تليجرام',
-    href: 'https://t.me/BlackXOfficial_bot',
     Icon: TelegramOfficialIcon,
   },
-  {
-    id: 'facebook',
-    title: 'Facebook',
-    subtitle: 'الصفحة الرسمية لمتابعة أحدث الإطلاقات والأخبار.',
+  facebook: {
     color: '#1877F2',
     gradient: '#1877F2, #60A5FA',
-    cta: 'صفحة فيسبوك',
-    href: 'https://facebook.com',
     Icon: FacebookOfficialIcon,
   },
-];
+};
 
 interface ExpandedGlassCardProps {
   card: SocialCardConfig;
@@ -384,15 +382,29 @@ function OrbitNode({
 }
 
 interface SocialGlassCardsProps {
+  socials?: SocialChannelSettings[];
   onExpandedChange?: (expanded: boolean) => void;
 }
 
-export const SocialGlassCards: React.FC<SocialGlassCardsProps> = ({ onExpandedChange }) => {
+export const SocialGlassCards: React.FC<SocialGlassCardsProps> = ({
+  socials,
+  onExpandedChange,
+}) => {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [selectedCard, setSelectedCard] = useState<SocialCardConfig | null>(null);
   const [viewportWidth, setViewportWidth] = useState<number>(
     typeof window !== 'undefined' ? window.innerWidth : 1024
   );
+
+  const resolvedCards: SocialCardConfig[] = (
+    socials && socials.length > 0 ? socials : DEFAULT_PROFILE_SETTINGS.socials
+  ).map((item) => {
+    const meta = SOCIAL_BRAND_META[item.id] || SOCIAL_BRAND_META.whatsapp;
+    return {
+      ...item,
+      ...meta,
+    };
+  });
 
   useEffect(() => {
     onExpandedChange?.(Boolean(selectedCard));
@@ -503,12 +515,12 @@ export const SocialGlassCards: React.FC<SocialGlassCardsProps> = ({ onExpandedCh
           transition={{ duration: 0.25 }}
           className={`absolute inset-0 ${selectedCard ? 'pointer-events-none' : ''}`}
         >
-          {SOCIAL_CARDS.map((card, index) => (
+          {resolvedCards.map((card, index) => (
             <OrbitNode
               key={card.id}
               card={card}
               index={index}
-              total={SOCIAL_CARDS.length}
+              total={resolvedCards.length}
               radius={orbitRadius}
               iconBoxSize={iconBoxSize}
               orbitAngle={orbitAngle}
