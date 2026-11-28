@@ -30,6 +30,15 @@ export interface ProjectShard {
   features: ProjectFeature[];
   interactiveDemoType: 'fintech' | 'saas' | 'health' | 'creative' | 'logistics' | 'ecommerce';
   mockupUrl?: string;
+  cardImageUrl?: string;
+  cardIcon?: string;
+  hidden?: boolean;
+  backCtaLabel?: string;
+  overviewHeading?: string;
+  featuresHeading?: string;
+  ctaTitle?: string;
+  ctaSubtitle?: string;
+  ctaButtonLabel?: string;
   qrImageUrl?: string;
   projectUrl?: string;
   projectCode?: number;
@@ -39,6 +48,23 @@ export interface ProjectShard {
     author: string;
     role: string;
   };
+}
+
+export type SocialPlatformId = 'whatsapp' | 'instagram' | 'telegram' | 'facebook';
+
+export interface SocialChannelSettings {
+  id: SocialPlatformId;
+  title: string;
+  subtitle: string;
+  cta: string;
+  href: string;
+}
+
+export interface ProfileSettings {
+  name: string;
+  email: string;
+  avatar: string;
+  socials: SocialChannelSettings[];
 }
 
 export type CategoryFilter = 'all' | 'web' | 'mobile' | 'fullstack' | 'ai' | 'fintech';
