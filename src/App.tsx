@@ -12,15 +12,16 @@ import { ContactModal } from './components/ContactModal';
 import { ProfileModal } from './components/ProfileModal';
 import { PasswordPromptModal } from './backend/PasswordPromptModal';
 import { BackendAdminModal } from './backend/BackendAdminModal';
-import { getStoredProjects } from './backend/projectStorage';
+import { getStoredProjects, getStoredProfile } from './backend/projectStorage';
 import {
   CinematicShatterTransition,
   TransitionOriginData,
 } from './components/CinematicShatterTransition';
-import { ProjectShard } from './types';
+import { ProfileSettings, ProjectShard } from './types';
 
 export default function App() {
   const [projects, setProjects] = useState<ProjectShard[]>(getStoredProjects());
+  const [profile, setProfile] = useState<ProfileSettings>(getStoredProfile());
   const [selectedProject, setSelectedProject] = useState<ProjectShard | null>(null);
   const [transitionData, setTransitionData] = useState<TransitionOriginData | null>(null);
   const [contactOpen, setContactOpen] = useState<boolean>(false);
@@ -64,6 +65,10 @@ export default function App() {
 
   const handleRefreshProjects = () => {
     setProjects(getStoredProjects());
+  };
+
+  const handleRefreshProfile = () => {
+    setProfile(getStoredProfile());
   };
 
   return (
@@ -142,6 +147,7 @@ export default function App() {
         isOpen={profileOpen}
         onClose={() => setProfileOpen(false)}
         onOpenAdmin={() => setPasswordModalOpen(true)}
+        profile={profile}
       />
 
       {/* Password Prompt Modal for Backend Access */}
@@ -159,6 +165,7 @@ export default function App() {
         isOpen={adminModalOpen}
         onClose={() => setAdminModalOpen(false)}
         onProjectsUpdated={handleRefreshProjects}
+        onProfileUpdated={handleRefreshProfile}
       />
     </div>
   );
