@@ -74,10 +74,10 @@ export const InteractiveProjectQRCode: React.FC<InteractiveProjectQRCodeProps> =
               className="mt-4 text-base sm:text-lg font-black text-white text-center drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]"
               style={{ fontFamily: "'Cairo', sans-serif" }}
             >
-              موقع افلام
+              {project.title}
             </span>
             <span className="text-[11px] font-mono text-purple-300/80 mt-0.5">
-              WATCHGO STREAMING
+              {project.titleEn}
             </span>
           </div>
 
