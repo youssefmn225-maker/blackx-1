@@ -3,41 +3,14 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   X,
   ArrowRight,
-  MessageSquare,
-  MessageCircle,
-  Share2,
-  ShieldCheck,
-  Swords,
-  Trophy,
-  Cpu,
-  Gamepad2,
-  Clapperboard,
-  Film,
-  Headphones,
   Sparkles,
-  CreditCard,
-  Zap,
-  Type,
-  Monitor,
-  Globe,
-  Database,
-  Brain,
-  Search,
-  Workflow,
-  Fingerprint,
-  Receipt,
-  Key,
   Layers,
-  ChevronLeft,
-  Package,
-  ClipboardList,
-  Palette,
   Send,
   ExternalLink,
-  Utensils,
 } from 'lucide-react';
 import { ProjectShard } from '../types';
 import { InteractiveProjectQRCode } from './InteractiveProjectQRCode';
+import { ProjectIcon } from './ProjectIcon';
 
 interface ExpandedShardModalProps {
   project: ProjectShard | null;
@@ -45,66 +18,6 @@ interface ExpandedShardModalProps {
   onOpenContact: (projectTitle?: string) => void;
   clickPoint?: { x: number; y: number } | null;
 }
-
-// Map feature icon names to Lucide icons
-const FeatureIcon: React.FC<{ name: string; className?: string }> = ({ name, className }) => {
-  switch (name) {
-    case 'Package':
-      return <Package className={className} />;
-    case 'ClipboardList':
-      return <ClipboardList className={className} />;
-    case 'Palette':
-      return <Palette className={className} />;
-    case 'MessageCircle':
-      return <MessageCircle className={className} />;
-    case 'Share2':
-      return <Share2 className={className} />;
-    case 'ShieldCheck':
-      return <ShieldCheck className={className} />;
-    case 'Swords':
-      return <Swords className={className} />;
-    case 'Trophy':
-      return <Trophy className={className} />;
-    case 'Cpu':
-      return <Cpu className={className} />;
-    case 'Gamepad2':
-      return <Gamepad2 className={className} />;
-    case 'Clapperboard':
-      return <Clapperboard className={className} />;
-    case 'Film':
-      return <Film className={className} />;
-    case 'Headphones':
-      return <Headphones className={className} />;
-    case 'CreditCard':
-      return <CreditCard className={className} />;
-    case 'Zap':
-      return <Zap className={className} />;
-    case 'Type':
-      return <Type className={className} />;
-    case 'Monitor':
-      return <Monitor className={className} />;
-    case 'Globe':
-      return <Globe className={className} />;
-    case 'Database':
-      return <Database className={className} />;
-    case 'Brain':
-      return <Brain className={className} />;
-    case 'Search':
-      return <Search className={className} />;
-    case 'Workflow':
-      return <Workflow className={className} />;
-    case 'Fingerprint':
-      return <Fingerprint className={className} />;
-    case 'Receipt':
-      return <Receipt className={className} />;
-    case 'Key':
-      return <Key className={className} />;
-    case 'Utensils':
-      return <Utensils className={className} />;
-    default:
-      return <Sparkles className={className} />;
-  }
-};
 
 export const ExpandedShardModal: React.FC<ExpandedShardModalProps> = ({
   project,
@@ -266,7 +179,7 @@ export const ExpandedShardModal: React.FC<ExpandedShardModalProps> = ({
                     style={{ fontFamily: "'Cairo', sans-serif" }}
                   >
                     <Send className="w-4 h-4 text-[#229ED9] animate-pulse" />
-                    <span>التواصل مع الدعم</span>
+                    <span>{project.ctaButtonLabel || 'التواصل مع الدعم'}</span>
                     <ExternalLink className="w-3.5 h-3.5 text-cyan-300" />
                   </a>
                 )}
@@ -329,7 +242,7 @@ export const ExpandedShardModal: React.FC<ExpandedShardModalProps> = ({
                     style={{ fontFamily: "'Cairo', sans-serif" }}
                   >
                     <Layers className="w-4 h-4 text-purple-400" />
-                    <span>نبذة شاملة عن النظام</span>
+                    <span>{project.overviewHeading || 'نبذة شاملة عن النظام'}</span>
                   </h2>
 
                   <p
@@ -355,7 +268,7 @@ export const ExpandedShardModal: React.FC<ExpandedShardModalProps> = ({
                       style={{ fontFamily: "'Cairo', sans-serif" }}
                     >
                       <Sparkles className="w-4 h-4 text-purple-400" />
-                      <span>أبرز المزايا والخصائص التقنية</span>
+                      <span>{project.featuresHeading || 'أبرز المزايا والخصائص التقنية'}</span>
                     </h2>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -366,7 +279,7 @@ export const ExpandedShardModal: React.FC<ExpandedShardModalProps> = ({
                         >
                           <div className="flex items-center gap-2 mb-2 text-purple-300">
                             <div className="p-1.5 rounded-lg bg-purple-800/40 border border-purple-400/30 text-purple-200">
-                              <FeatureIcon name={feature.iconName} className="w-4 h-4" />
+                              <ProjectIcon name={feature.iconName} className="w-4 h-4" />
                             </div>
                             <span
                               className="text-xs sm:text-sm font-bold text-white"
@@ -425,14 +338,15 @@ export const ExpandedShardModal: React.FC<ExpandedShardModalProps> = ({
                   className="text-base sm:text-lg font-black text-white"
                   style={{ fontFamily: "'Cairo', sans-serif" }}
                 >
-                  بدء التواصل المباشر حول {project.title}
+                  {project.ctaTitle || `بدء التواصل المباشر حول ${project.title}`}
                 </h3>
               </div>
               <p
                 className="text-xs sm:text-sm text-purple-300/80"
                 style={{ fontFamily: "'Cairo', sans-serif" }}
               >
-                تواصل مع فريق الدعم الفني مباشرة لتفاصيل المواصفات وبدء التنفيذ فوراً.
+                {project.ctaSubtitle ||
+                  'تواصل مع فريق الدعم الفني مباشرة لتفاصيل المواصفات وبدء التنفيذ فوراً.'}
               </p>
             </div>
 
@@ -452,7 +366,7 @@ export const ExpandedShardModal: React.FC<ExpandedShardModalProps> = ({
 
                 <Send className="w-5 h-5 text-white animate-pulse" />
                 <span className="relative z-10 tracking-wide">
-                  التواصل مع الدعم
+                  {project.ctaButtonLabel || 'التواصل مع الدعم'}
                 </span>
                 <ExternalLink className="w-4 h-4 text-cyan-200 group-hover:translate-x-[-2px] transition-transform" />
               </a>
