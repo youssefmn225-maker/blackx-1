@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Ferrofluid from './components/Ferrofluid/Ferrofluid';
 import GlassNavbar from './components/GlassNavbar';
 import { ProjectGrid } from './components/ProjectGrid';
@@ -12,7 +12,12 @@ import { ContactModal } from './components/ContactModal';
 import { ProfileModal } from './components/ProfileModal';
 import { PasswordPromptModal } from './backend/PasswordPromptModal';
 import { BackendAdminModal } from './backend/BackendAdminModal';
-import { getStoredProjects, getStoredProfile } from './backend/projectStorage';
+import {
+  getStoredProjects,
+  getStoredProfile,
+  subscribeCloudProjects,
+  subscribeCloudProfile,
+} from './backend/projectStorage';
 import {
   CinematicShatterTransition,
   TransitionOriginData,
@@ -31,6 +36,37 @@ export default function App() {
   // Admin Backend Modals States
   const [passwordModalOpen, setPasswordModalOpen] = useState<boolean>(false);
   const [adminModalOpen, setAdminModalOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    const unsubProjects = subscribeCloudProjects(
+      (cloudProjects, hasCloudData) => {
+        if (!hasCloudData) return;
+        setProjects(cloudProjects);
+        setSelectedProject((prev) => {
+          if (!prev) return null;
+          return cloudProjects.find((p) => p.id === prev.id) || null;
+        });
+      },
+      (err) => {
+        console.error('Cloud projects sync error:', err);
+      }
+    );
+
+    const unsubProfile = subscribeCloudProfile(
+      (cloudProfile, hasCloudData) => {
+        if (!hasCloudData) return;
+        setProfile(cloudProfile);
+      },
+      (err) => {
+        console.error('Cloud profile sync error:', err);
+      }
+    );
+
+    return () => {
+      unsubProjects();
+      unsubProfile();
+    };
+  }, []);
 
   const handleOpenContact = (projectTitle?: string) => {
     setContactProjectTitle(projectTitle);
