@@ -1,4 +1,4 @@
-=import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ProfileSettings, ProjectFeature, ProjectShard, SocialPlatformId } from '../types';
 import {
   getStoredProjects,
