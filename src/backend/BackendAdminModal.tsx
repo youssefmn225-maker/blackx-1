@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ProfileSettings, ProjectFeature, ProjectShard, SocialPlatformId } from '../types';
+import type { User as FirebaseUser } from 'firebase/auth';
 import {
   getStoredProjects,
   saveStoredProjects,
@@ -7,11 +8,22 @@ import {
   getStoredProfile,
   saveStoredProfile,
   resetStoredProfile,
+  saveCloudProjects,
+  saveCloudProfile,
+  resetCloudProjects,
+  resetCloudProfile,
   createNewProject,
   compressImageToDataUrl,
   DEFAULT_CARD_IMAGES,
   FALLBACK_CARD_IMAGE,
 } from './projectStorage';
+import {
+  ADMIN_EMAIL,
+  isAuthorizedAdmin,
+  signInAdminWithGoogle,
+  signOutAdmin,
+  subscribeAuthState,
+} from '../lib/firebase';
 import { ICON_OPTIONS, ProjectIcon } from '../components/ProjectIcon';
 import { SocialBrandIcon } from '../components/SocialGlassCards';
 import {
@@ -40,6 +52,10 @@ import {
   ExternalLink,
   AlertCircle,
   Send,
+  Cloud,
+  LogIn,
+  LogOut,
+  Loader2,
 } from 'lucide-react';
 
 interface BackendAdminModalProps {
@@ -151,10 +167,18 @@ export const BackendAdminModal: React.FC<BackendAdminModalProps> = ({
   const [projectPreviewTab, setProjectPreviewTab] = useState<ProjectPreviewTab>('front');
 
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [adminUser, setAdminUser] = useState<FirebaseUser | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(false);
+  const [isSyncingCloud, setIsSyncingCloud] = useState<boolean>(false);
 
   const cardFileInputRef = useRef<HTMLInputElement>(null);
   const qrFileInputRef = useRef<HTMLInputElement>(null);
   const avatarFileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const unsub = subscribeAuthState((u) => setAdminUser(u));
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -179,13 +203,77 @@ export const BackendAdminModal: React.FC<BackendAdminModalProps> = ({
 
   if (!isOpen) return null;
 
+  const isCloudReady = isAuthorizedAdmin(adminUser);
   const selectedProject = projects.find((p) => p.id === selectedProjectId) || null;
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
     setStatusMessage({ type, text });
     setTimeout(() => {
       setStatusMessage((prev) => (prev?.text === text ? null : prev));
-    }, 3500);
+    }, 4500);
+  };
+
+  const formatCloudError = (err: unknown): string => {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes('auth/unauthorized-domain')) {
+      return 'الدومين الحالي غير مضاف في Firebase Authorized Domains. أضف رابط الموقع في Firebase Console -> Authentication -> Settings.';
+    }
+    if (msg.includes('auth/popup-closed-by-user')) {
+      return 'تم إغلاق نافذة تسجيل الدخول قبل إكمالها. التعديل محفوظ على هذا الجهاز فقط.';
+    }
+    if (msg.includes('Missing or insufficient permissions') || msg.includes('PERMISSION_DENIED')) {
+      return `صلاحية النشر مرفوضة. تأكد من تسجيل الدخول بحساب الأدمن: ${ADMIN_EMAIL}`;
+    }
+    return msg;
+  };
+
+  const ensureAdminAuth = async (): Promise<boolean> => {
+    if (isAuthorizedAdmin(adminUser)) return true;
+    setAuthLoading(true);
+    try {
+      const user = await signInAdminWithGoogle();
+      setAdminUser(user);
+      return true;
+    } catch (err) {
+      showToast(formatCloudError(err), 'error');
+      return false;
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleAdminGoogleSignIn = async () => {
+    const ok = await ensureAdminAuth();
+    if (ok) {
+      showToast('تم ربط حساب الأدمن بنجاح! تقدر تنشر التعديلات الآن على الموبايل وكل الأجهزة.');
+    }
+  };
+
+  const handleAdminSignOut = async () => {
+    try {
+      await signOutAdmin();
+      showToast('تم تسجيل الخروج من حساب المزامنة.');
+    } catch (err) {
+      showToast(formatCloudError(err), 'error');
+    }
+  };
+
+  const handleSyncAllToCloud = async () => {
+    const authed = await ensureAdminAuth();
+    if (!authed) return;
+    setIsSyncingCloud(true);
+    try {
+      await Promise.all([saveCloudProjects(projects), saveCloudProfile(profile)]);
+      setHasUnsavedProjects(false);
+      setHasUnsavedProfile(false);
+      onProjectsUpdated();
+      onProfileUpdated?.();
+      showToast('تمت مزامنة كل تعديلات الكروت والبروفايل على السيرفر والموبايل بنجاح!');
+    } catch (err) {
+      showToast(formatCloudError(err), 'error');
+    } finally {
+      setIsSyncingCloud(false);
+    }
   };
 
   const toggleField = (id: string) => {
@@ -199,26 +287,52 @@ export const BackendAdminModal: React.FC<BackendAdminModalProps> = ({
     setHasUnsavedProjects(true);
   };
 
-  const handleSaveProjects = () => {
-    const ok = saveStoredProjects(projects);
-    if (!ok) {
+  const handleSaveProjects = async () => {
+    const okLocal = saveStoredProjects(projects);
+    if (!okLocal) {
       showToast('المساحة التخزينية في المتصفح ممتلئة. جرب تقليل حجم الصور المرفوعة.', 'error');
       return;
     }
     onProjectsUpdated();
-    setHasUnsavedProjects(false);
-    showToast('تم حفظ جميع تعديلات الصفحة الرئيسية والكروت وتطبيقها في الـ UI فوراً!');
+
+    const authed = await ensureAdminAuth();
+    if (!authed) return;
+
+    setIsSyncingCloud(true);
+    try {
+      await saveCloudProjects(projects);
+      setHasUnsavedProjects(false);
+      onProjectsUpdated();
+      showToast('تم حفظ الكروت ونشرها على السيرفر — هتسمّع فوراً على الموبايل وكل الأجهزة!');
+    } catch (err) {
+      showToast(formatCloudError(err), 'error');
+    } finally {
+      setIsSyncingCloud(false);
+    }
   };
 
-  const handleSaveProfile = () => {
-    const ok = saveStoredProfile(profile);
-    if (!ok) {
+  const handleSaveProfile = async () => {
+    const okLocal = saveStoredProfile(profile);
+    if (!okLocal) {
       showToast('تعذر حفظ الصورة لأن حجمها كبير على مساحة المتصفح.', 'error');
       return;
     }
     onProfileUpdated?.();
-    setHasUnsavedProfile(false);
-    showToast('تم حفظ تعديلات صفحة البروفايل وروابط التواصل وتطبيقها فوراً!');
+
+    const authed = await ensureAdminAuth();
+    if (!authed) return;
+
+    setIsSyncingCloud(true);
+    try {
+      await saveCloudProfile(profile);
+      setHasUnsavedProfile(false);
+      onProfileUpdated?.();
+      showToast('تم حفظ البروفايل ونشره على السيرفر — هيسمّع فوراً على الموبايل وكل الأجهزة!');
+    } catch (err) {
+      showToast(formatCloudError(err), 'error');
+    } finally {
+      setIsSyncingCloud(false);
+    }
   };
 
   const handleAddProject = () => {
@@ -263,23 +377,54 @@ export const BackendAdminModal: React.FC<BackendAdminModalProps> = ({
     setHasUnsavedProjects(true);
   };
 
-  const handleConfirmResetProjects = () => {
-    const defaults = resetStoredProjects();
-    setProjects(defaults);
-    setSelectedProjectId(defaults[0]?.id || '');
+  const handleConfirmResetProjects = async () => {
+    const authed = await ensureAdminAuth();
     setConfirmResetProjects(false);
-    setHasUnsavedProjects(false);
-    onProjectsUpdated();
-    showToast('تمت استعادة كروت الصفحة الرئيسية للوضع الافتراضي.');
+    if (!authed) {
+      const defaults = resetStoredProjects();
+      setProjects(defaults);
+      setSelectedProjectId(defaults[0]?.id || '');
+      setHasUnsavedProjects(false);
+      onProjectsUpdated();
+      return;
+    }
+    setIsSyncingCloud(true);
+    try {
+      const defaults = await resetCloudProjects();
+      setProjects(defaults);
+      setSelectedProjectId(defaults[0]?.id || '');
+      setHasUnsavedProjects(false);
+      onProjectsUpdated();
+      showToast('تمت استعادة الكروت للوضع الافتراضي على السيرفر وكل الأجهزة.');
+    } catch (err) {
+      showToast(formatCloudError(err), 'error');
+    } finally {
+      setIsSyncingCloud(false);
+    }
   };
 
-  const handleConfirmResetProfile = () => {
-    const defaults = resetStoredProfile();
-    setProfile(defaults);
+  const handleConfirmResetProfile = async () => {
+    const authed = await ensureAdminAuth();
     setConfirmResetProfile(false);
-    setHasUnsavedProfile(false);
-    onProfileUpdated?.();
-    showToast('تمت استعادة إعدادات البروفايل للوضع الافتراضي.');
+    if (!authed) {
+      const defaults = resetStoredProfile();
+      setProfile(defaults);
+      setHasUnsavedProfile(false);
+      onProfileUpdated?.();
+      return;
+    }
+    setIsSyncingCloud(true);
+    try {
+      const defaults = await resetCloudProfile();
+      setProfile(defaults);
+      setHasUnsavedProfile(false);
+      onProfileUpdated?.();
+      showToast('تمت استعادة البروفايل للوضع الافتراضي على السيرفر وكل الأجهزة.');
+    } catch (err) {
+      showToast(formatCloudError(err), 'error');
+    } finally {
+      setIsSyncingCloud(false);
+    }
   };
 
   const handleImageUpload = async (
@@ -457,6 +602,64 @@ export const BackendAdminModal: React.FC<BackendAdminModalProps> = ({
             >
               <X className="w-4 h-4" />
             </button>
+          </div>
+        </div>
+
+        {/* Cloud Sync Bar */}
+        <div className="px-4 sm:px-6 py-2 border-b border-purple-900/30 bg-black/45 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2">
+            <Cloud className={`w-4 h-4 ${isCloudReady ? 'text-emerald-400' : 'text-amber-300'}`} />
+            {isCloudReady ? (
+              <span className="text-emerald-200 font-semibold">
+                متصل بالسيرفر ({adminUser?.email}) — الحفظ ينشر على الموبايل وكل الأجهزة
+              </span>
+            ) : (
+              <span className="text-amber-200/90">
+                لظهور تعديلاتك على الموبايل وكل الأجهزة، سجل دخول بحساب الأدمن ({ADMIN_EMAIL})
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {isCloudReady ? (
+              <>
+                <button
+                  type="button"
+                  disabled={isSyncingCloud}
+                  onClick={handleSyncAllToCloud}
+                  className="px-3 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/40 text-emerald-100 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {isSyncingCloud ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Cloud className="w-3.5 h-3.5" />
+                  )}
+                  <span>رفع تعديلات هذا الجهاز للسيرفر</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAdminSignOut}
+                  className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 text-[11px] flex items-center gap-1 cursor-pointer"
+                >
+                  <LogOut className="w-3 h-3" />
+                  <span>خروج</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={authLoading}
+                onClick={handleAdminGoogleSignIn}
+                className="px-3 py-1 rounded-lg bg-purple-600/35 hover:bg-purple-600/55 border border-purple-400/50 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {authLoading ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <LogIn className="w-3.5 h-3.5" />
+                )}
+                <span>تسجيل دخول Google للمزامنة</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -713,11 +916,16 @@ export const BackendAdminModal: React.FC<BackendAdminModalProps> = ({
 
                       <button
                         type="button"
+                        disabled={isSyncingCloud || authLoading}
                         onClick={handleSaveProjects}
-                        className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-xs font-bold shadow-[0_0_15px_rgba(168,85,247,0.45)] flex items-center gap-1.5 cursor-pointer transition-all"
+                        className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-xs font-bold shadow-[0_0_15px_rgba(168,85,247,0.45)] flex items-center gap-1.5 cursor-pointer transition-all disabled:opacity-60"
                       >
-                        <Save className="w-3.5 h-3.5" />
-                        <span>حفظ التعديلات</span>
+                        {isSyncingCloud ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Save className="w-3.5 h-3.5" />
+                        )}
+                        <span>{isSyncingCloud ? 'جاري النشر...' : 'حفظ ونشر للجميع'}</span>
                       </button>
                     </div>
                   </div>
@@ -1558,11 +1766,16 @@ export const BackendAdminModal: React.FC<BackendAdminModalProps> = ({
 
                 <button
                   type="button"
+                  disabled={isSyncingCloud || authLoading}
                   onClick={handleSaveProfile}
-                  className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-xs font-bold shadow-[0_0_15px_rgba(168,85,247,0.45)] flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-xs font-bold shadow-[0_0_15px_rgba(168,85,247,0.45)] flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>حفظ إعدادات البروفايل</span>
+                  {isSyncingCloud ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isSyncingCloud ? 'جاري النشر...' : 'حفظ ونشر البروفايل'}</span>
                 </button>
               </div>
             </div>
@@ -2068,15 +2281,20 @@ export const BackendAdminModal: React.FC<BackendAdminModalProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (previewTarget.type === 'project') handleSaveProjects();
-                  else handleSaveProfile();
+                disabled={isSyncingCloud || authLoading}
+                onClick={async () => {
+                  if (previewTarget.type === 'project') await handleSaveProjects();
+                  else await handleSaveProfile();
                   setPreviewTarget(null);
                 }}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
               >
-                <Save className="w-3.5 h-3.5" />
-                <span>تأكيد وحفظ الآن</span>
+                {isSyncingCloud ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Save className="w-3.5 h-3.5" />
+                )}
+                <span>{isSyncingCloud ? 'جاري النشر...' : 'تأكيد وحفظ ونشر الآن'}</span>
               </button>
             </div>
           </div>
