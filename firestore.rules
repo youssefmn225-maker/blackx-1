@@ -1,18 +1,226 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Inquiries submitted via Contact Modal
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'youssefmn225@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['name', 'email', 'message', 'status', 'timestamp'])
+        && data.keys().hasOnly([
+          'name',
+          'email',
+          'service',
+          'budget',
+          'message',
+          'projectTitle',
+          'projectCode',
+          'createdAt',
+          'timestamp',
+          'status'
+        ])
+        && isNonEmptyString(data.name, 120)
+        && isNonEmptyString(data.email, 180)
+        && isNonEmptyString(data.message, 4000)
+        && isOptionalString(data, 'service', 80)
+        && isOptionalString(data, 'budget', 80)
+        && isOptionalString(data, 'projectTitle', 200)
+        && isOptionalString(data, 'createdAt', 64)
+        && (!('projectCode' in data) || data.projectCode == null || data.projectCode is number)
+        && data.status == 'new'
+        && data.timestamp == request.time;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'id',
+          'sortOrder',
+          'title',
+          'titleEn',
+          'category',
+          'categoryLabel',
+          'year',
+          'client',
+          'tagline',
+          'description',
+          'fullOverview',
+          'tags',
+          'colorAccent',
+          'shardAngle',
+          'aspectRatio',
+          'clipPathIndex',
+          'metrics',
+          'features',
+          'interactiveDemoType',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'sortOrder',
+          'title',
+          'titleEn',
+          'category',
+          'categoryLabel',
+          'year',
+          'client',
+          'tagline',
+          'description',
+          'fullOverview',
+          'tags',
+          'colorAccent',
+          'shardAngle',
+          'aspectRatio',
+          'clipPathIndex',
+          'metrics',
+          'features',
+          'interactiveDemoType',
+          'mockupUrl',
+          'cardImageUrl',
+          'cardIcon',
+          'hidden',
+          'backCtaLabel',
+          'overviewHeading',
+          'featuresHeading',
+          'ctaTitle',
+          'ctaSubtitle',
+          'ctaButtonLabel',
+          'qrImageUrl',
+          'projectUrl',
+          'projectCode',
+          'telegramChatUrl',
+          'quote',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 500
+        && isNonEmptyString(data.title, 200)
+        && isNonEmptyString(data.titleEn, 200)
+        && data.category in ['web', 'mobile', 'fullstack', 'ai', 'fintech']
+        && isBoundedString(data.categoryLabel, 200)
+        && isBoundedString(data.year, 20)
+        && isBoundedString(data.client, 200)
+        && isBoundedString(data.tagline, 500)
+        && isBoundedString(data.description, 4000)
+        && isBoundedString(data.fullOverview, 6000)
+        && data.tags is list && data.tags.size() <= 30 && (data.tags.size() == 0 || data.tags[0] is string)
+        && isBoundedString(data.colorAccent, 32)
+        && data.shardAngle is number
+        && isBoundedString(data.aspectRatio, 20)
+        && data.clipPathIndex is number
+        && data.metrics is list && data.metrics.size() <= 15 && (data.metrics.size() == 0 || data.metrics[0] is map)
+        && data.features is list && data.features.size() <= 20 && (data.features.size() == 0 || data.features[0] is map)
+        && data.interactiveDemoType in ['fintech', 'saas', 'health', 'creative', 'logistics', 'ecommerce']
+        && isOptionalString(data, 'mockupUrl', 2000)
+        && isOptionalString(data, 'cardImageUrl', 750000)
+        && isOptionalString(data, 'cardIcon', 64)
+        && (!('hidden' in data) || data.hidden is bool)
+        && isOptionalString(data, 'backCtaLabel', 120)
+        && isOptionalString(data, 'overviewHeading', 200)
+        && isOptionalString(data, 'featuresHeading', 200)
+        && isOptionalString(data, 'ctaTitle', 250)
+        && isOptionalString(data, 'ctaSubtitle', 500)
+        && isOptionalString(data, 'ctaButtonLabel', 120)
+        && isOptionalString(data, 'qrImageUrl', 750000)
+        && isOptionalString(data, 'projectUrl', 2000)
+        && (!('projectCode' in data) || data.projectCode is number)
+        && isOptionalString(data, 'telegramChatUrl', 2000)
+        && (!('quote' in data) || data.quote is map)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll(['name', 'email', 'avatar', 'socials', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'email', 'avatar', 'socials', 'updatedAt'])
+        && isNonEmptyString(data.name, 120)
+        && isNonEmptyString(data.email, 180)
+        && isNonEmptyString(data.avatar, 750000)
+        && data.socials is list
+        && data.socials.size() <= 10
+        && (data.socials.size() == 0 || data.socials[0] is map)
+        && data.updatedAt == request.time;
+    }
+
+    // Connection check doc used on startup
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Optional admin directory lookup
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && request.auth.uid == adminId;
+    }
+
+    // Inquiries submitted via Contact Modal (PII protected: read only by admin)
     match /inquiries/{inquiryId} {
-      allow read: if true;
-      allow create: if request.resource.data.name is string 
-                    && request.resource.data.email is string;
+      allow get: if isAdmin() && isValidId(inquiryId);
+      allow list: if isAdmin();
+      allow create: if isValidId(inquiryId) && isValidInquiry(incoming());
       allow update, delete: if false;
     }
 
-    // Dynamic projects collection
+    // Dynamic projects collection (public read, admin-only write)
     match /projects/{projectId} {
-      allow read: if true;
-      allow write: if false;
+      allow get: if isValidId(projectId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().id == projectId;
+      allow update: if isAdmin()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().id == existing().id
+        && incoming().id == projectId;
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // Global site settings (public read, admin-only write on profile doc)
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create, update: if isAdmin()
+        && settingId == 'profile'
+        && isValidProfile(incoming());
+      allow delete: if isAdmin() && settingId == 'profile';
     }
   }
 }
