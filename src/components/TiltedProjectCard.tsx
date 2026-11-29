@@ -1,259 +1,152 @@
-import { ProfileSettings, ProjectShard } from '../types';
-import { EIGHT_OBSIDIAN_PROJECTS } from '../data/projects';
-import { DEFAULT_CARD_ICON_BY_ID, DEFAULT_CARD_ICON_BY_INDEX } from '../components/ProjectIcon';
+import React from 'react';
+import { ProjectShard } from '../types';
+import TiltedCard, { TiltedCardLayer } from './TiltedCard';
+import { ExternalLink, RotateCw } from 'lucide-react';
+import { DEFAULT_CARD_IMAGES, FALLBACK_CARD_IMAGE } from '../backend/projectStorage';
+import { ProjectIcon, DEFAULT_CARD_ICON_BY_ID, DEFAULT_CARD_ICON_BY_INDEX } from './ProjectIcon';
 
-const PROJECTS_STORAGE_KEY = 'black_x_admin_projects_v2';
-const PROFILE_STORAGE_KEY = 'black_x_admin_profile_v1';
-
-export const DEFAULT_CARD_IMAGES: Record<string, string> = {
-  'contact-hub': 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=900&q=80&auto=format&fit=crop',
-  'active-challenges': 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=900&q=80&auto=format&fit=crop',
-  'world-games': '/wg.jpg',
-  'nexus-payment': '/ecommerce-showcase.jpg',
-  'restaurant-system': '/food.jpg',
-  'data-nebula': 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=900&q=80&auto=format&fit=crop',
-  'ai-neural-core': 'https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=900&q=80&auto=format&fit=crop',
-  'member-portal': 'https://images.unsplash.com/photo-1563986768609-322da13575f3?w=900&q=80&auto=format&fit=crop',
-};
-
-export const FALLBACK_CARD_IMAGE =
-  'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=900&q=80&auto=format&fit=crop';
-
-export const DEFAULT_PROFILE_SETTINGS: ProfileSettings = {
-  name: 'BLACK-X Admin',
-  email: 'admin@blackx.io',
-  avatar:
-    'https://ik.imagekit.io/aitoolkit/Miscellaneous/Avatars/Silhouette%20Profile%20Against%20Gradient%20Background%201.webp',
-  socials: [
-    {
-      id: 'whatsapp',
-      title: 'WhatsApp',
-      subtitle: 'محادثة فورية واستشارات سريعة للمشاريع عبر واتساب.',
-      cta: 'تواصل واتساب',
-      href: 'https://wa.me/201098765432?text=%D9%85%D8%B1%D8%AD%D8%A8%D8%A7%D9%8b%20%D8%A8%D9%84%D8%A7%D9%83%20%D8%A5%D9%83%D8%B3',
-    },
-    {
-      id: 'instagram',
-      title: 'Instagram',
-      subtitle: 'معرض الهويات البصرية وواجهات المستخدم وكواليس العمل.',
-      cta: 'زيارة إنستجرام',
-      href: 'https://instagram.com',
-    },
-    {
-      id: 'telegram',
-      title: 'Telegram',
-      subtitle: 'الدعم الفني المباشر واستقبال استفسارات المشاريع فوراً.',
-      cta: 'مراسلة تليجرام',
-      href: 'https://t.me/BlackXOfficial_bot',
-    },
-    {
-      id: 'facebook',
-      title: 'Facebook',
-      subtitle: 'الصفحة الرسمية لمتابعة أحدث الإطلاقات والأخبار.',
-      cta: 'صفحة فيسبوك',
-      href: 'https://facebook.com',
-    },
-  ],
-};
-
-function normalizeProject(project: ProjectShard, index: number): ProjectShard {
-  return {
-    ...project,
-    cardImageUrl: project.cardImageUrl || DEFAULT_CARD_IMAGES[project.id] || FALLBACK_CARD_IMAGE,
-    cardIcon:
-      project.cardIcon ||
-      DEFAULT_CARD_ICON_BY_ID[project.id] ||
-      DEFAULT_CARD_ICON_BY_INDEX[index % DEFAULT_CARD_ICON_BY_INDEX.length] ||
-      'Sparkles',
-    hidden: Boolean(project.hidden),
-    backCtaLabel: project.backCtaLabel || 'عرض التفاصيل',
-    overviewHeading: project.overviewHeading || 'نبذة شاملة عن النظام',
-    featuresHeading: project.featuresHeading || 'أبرز المزايا والخصائص التقنية',
-    ctaButtonLabel: project.ctaButtonLabel || 'التواصل مع الدعم',
-  };
+interface TiltedProjectCardProps {
+  project: ProjectShard;
+  index: number;
+  onSelect: (e: React.MouseEvent<HTMLDivElement>) => void;
 }
 
-export const getStoredProjects = (): ProjectShard[] => {
-  try {
-    const raw = localStorage.getItem(PROJECTS_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map((p, idx) => normalizeProject(p, idx));
-      }
-    }
-  } catch (e) {
-    console.error('Error loading stored projects', e);
-  }
-  return EIGHT_OBSIDIAN_PROJECTS.map((p, idx) => normalizeProject(p, idx));
-};
+export const TiltedProjectCard: React.FC<TiltedProjectCardProps> = ({
+  project,
+  index,
+  onSelect,
+}) => {
+  const imageSrc =
+    project.cardImageUrl || DEFAULT_CARD_IMAGES[project.id] || FALLBACK_CARD_IMAGE;
 
-export const saveStoredProjects = (projects: ProjectShard[]): boolean => {
-  try {
-    localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(projects));
-    return true;
-  } catch (e) {
-    console.error('Error saving projects', e);
-    return false;
-  }
-};
+  const iconName =
+    project.cardIcon ||
+    DEFAULT_CARD_ICON_BY_ID[project.id] ||
+    DEFAULT_CARD_ICON_BY_INDEX[index % DEFAULT_CARD_ICON_BY_INDEX.length] ||
+    'Sparkles';
 
-export const resetStoredProjects = (): ProjectShard[] => {
-  try {
-    localStorage.removeItem(PROJECTS_STORAGE_KEY);
-  } catch (e) {
-    console.error('Error resetting projects', e);
-  }
-  return EIGHT_OBSIDIAN_PROJECTS.map((p, idx) => normalizeProject(p, idx));
-};
-
-export const createNewProject = (existingProjects: ProjectShard[]): ProjectShard => {
-  const maxCode = existingProjects.reduce(
-    (max, item) => Math.max(max, item.projectCode || 880),
-    887
+  const renderIcon = () => (
+    <ProjectIcon
+      name={iconName}
+      className="w-4 h-4 text-purple-200 drop-shadow-[0_0_8px_rgba(192,132,252,0.9)]"
+    />
   );
-  const nextCode = maxCode + 1;
 
-  return {
-    id: `custom-project-${Date.now()}`,
-    title: `مشروع جديد ${nextCode}`,
-    titleEn: `PROJECT ${nextCode}`,
-    category: 'web',
-    categoryLabel: 'منصة رقمية متكاملة',
-    year: String(new Date().getFullYear()),
-    client: 'BLACK-X Studio',
-    tagline: 'وصف مختصر يظهر في ضهر الكارت وتحت الاسم في صفحة التفاصيل',
-    description: 'تفاصيل إضافية حول المشروع والخدمات المقدمة فيه.',
-    fullOverview: 'نبذة شاملة عن فكرة المشروع وأهم الإمكانيات التقنية التي يقدمها للمستخدمين.',
-    tags: ['Web App', 'React', 'Modern UI'],
-    colorAccent: '#a855f7',
-    shardAngle: 0,
-    aspectRatio: '16/11',
-    clipPathIndex: existingProjects.length % 8,
-    metrics: [],
-    features: [
-      {
-        title: 'تصميم عصري متجاوب',
-        description: 'واجهة مستخدم سريعة وسلسة متوافقة مع الهاتف والكمبيوتر.',
-        iconName: 'Sparkles',
-      },
-      {
-        title: 'حماية وأداء عالي',
-        description: 'بنية تقنية سريعة وآمنة لضمان استقرار التشغيل.',
-        iconName: 'ShieldCheck',
-      },
-      {
-        title: 'تكامل مرن',
-        description: 'إمكانية ربط الروابط والدعم المباشر بسهولة تامة.',
-        iconName: 'Globe',
-      },
-    ],
-    interactiveDemoType: 'saas',
-    cardImageUrl: FALLBACK_CARD_IMAGE,
-    cardIcon: 'Sparkles',
-    hidden: false,
-    backCtaLabel: 'عرض التفاصيل',
-    overviewHeading: 'نبذة شاملة عن النظام',
-    featuresHeading: 'أبرز المزايا والخصائص التقنية',
-    ctaTitle: '',
-    ctaSubtitle: 'تواصل مع فريق الدعم الفني مباشرة لتفاصيل المواصفات وبدء التنفيذ فوراً.',
-    ctaButtonLabel: 'التواصل مع الدعم',
-    projectCode: nextCode,
-    projectUrl: 'https://aha-studio.digital',
-    telegramChatUrl: `https://t.me/BlackXOfficial_bot?start=${nextCode}`,
-    qrImageUrl: '',
-  };
-};
+  const backContent = (
+    <div className="relative w-full h-full p-4 sm:p-5 flex flex-col justify-between bg-gradient-to-br from-[#0c051a] via-[#05020c] to-[#020005] border border-purple-500/30 text-right select-none">
+      {/* Top Header on Back */}
+      <div className="flex items-center justify-between w-full">
+        <span className="text-[10px] font-mono tracking-widest text-purple-400/80 bg-purple-950/60 px-2 py-0.5 rounded-md border border-purple-800/40">
+          CODE #{project.projectCode || 880 + index}
+        </span>
+        <div className="flex items-center gap-1.5 text-slate-400 text-[11px] font-mono">
+          <span>{project.titleEn}</span>
+          <div className="w-1.5 h-1.5 rounded-full bg-purple-400 shadow-[0_0_6px_#c084fc]" />
+        </div>
+      </div>
 
-export const getStoredProfile = (): ProfileSettings => {
-  try {
-    const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<ProfileSettings>;
-      if (parsed && typeof parsed === 'object') {
-        const mergedSocials = DEFAULT_PROFILE_SETTINGS.socials.map((def) => {
-          const match = parsed.socials?.find((s) => s.id === def.id);
-          return match ? { ...def, ...match } : def;
-        });
-        return {
-          name: parsed.name || DEFAULT_PROFILE_SETTINGS.name,
-          email: parsed.email || DEFAULT_PROFILE_SETTINGS.email,
-          avatar: parsed.avatar || DEFAULT_PROFILE_SETTINGS.avatar,
-          socials: mergedSocials,
-        };
-      }
-    }
-  } catch (e) {
-    console.error('Error loading stored profile', e);
-  }
-  return JSON.parse(JSON.stringify(DEFAULT_PROFILE_SETTINGS)) as ProfileSettings;
-};
+      {/* Overview Description */}
+      <div className="my-auto py-2">
+        <h4 className="text-white font-bold text-sm sm:text-base mb-1" style={{ fontFamily: "'Cairo', sans-serif" }}>
+          {project.title}
+        </h4>
+        <p className="text-slate-300/80 text-[11px] sm:text-xs leading-relaxed line-clamp-3">
+          {project.tagline || project.description}
+        </p>
 
-export const saveStoredProfile = (profile: ProfileSettings): boolean => {
-  try {
-    localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
-    return true;
-  } catch (e) {
-    console.error('Error saving profile', e);
-    return false;
-  }
-};
+        {/* Tags */}
+        <div className="flex flex-wrap gap-1.5 mt-2.5 justify-end">
+          {project.tags.slice(0, 3).map((tag, i) => (
+            <span
+              key={i}
+              className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-purple-900/40 text-purple-200 border border-purple-700/30"
+            >
+              {tag}
+            </span>
+          ))}
+        </div>
+      </div>
 
-export const resetStoredProfile = (): ProfileSettings => {
-  try {
-    localStorage.removeItem(PROFILE_STORAGE_KEY);
-  } catch (e) {
-    console.error('Error resetting profile', e);
-  }
-  return JSON.parse(JSON.stringify(DEFAULT_PROFILE_SETTINGS)) as ProfileSettings;
-};
+      {/* Action Buttons on Back */}
+      <div className="flex items-center justify-between pt-2 border-t border-purple-900/30">
+        <span className="text-[10px] text-purple-300/50 flex items-center gap-1 font-mono">
+          <RotateCw className="w-3 h-3" />
+          <span>قلب الكارت</span>
+        </span>
 
-export const compressImageToDataUrl = (
-  file: File,
-  maxDimension = 760,
-  preservePng = false
-): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('تعذر قراءة ملف الصورة.'));
-    reader.onload = () => {
-      const src = String(reader.result || '');
-      if (!src) {
-        reject(new Error('ملف الصورة فارغ.'));
-        return;
-      }
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(e as unknown as React.MouseEvent<HTMLDivElement>);
+          }}
+          className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white text-xs font-semibold shadow-[0_0_15px_rgba(168,85,247,0.5)] transition-all flex items-center gap-1.5 cursor-pointer"
+        >
+          <span>{project.backCtaLabel || 'عرض التفاصيل'}</span>
+          <ExternalLink className="w-3 h-3" />
+        </button>
+      </div>
+    </div>
+  );
 
-      // If SVG or tiny file (< 40KB), keep crisp directly
-      if (file.type === 'image/svg+xml' || file.size < 40 * 1024) {
-        resolve(src);
-        return;
-      }
+  return (
+    <div className="relative w-full flex items-center justify-center p-1 sm:p-1.5">
+      <TiltedCard
+        imageSrc={imageSrc}
+        altText={project.title}
+        showTooltip={false}
+        containerHeight="220px"
+        containerWidth="100%"
+        imageHeight="220px"
+        imageWidth="100%"
+        rotateAmplitude={12}
+        scaleOnHover={1.05}
+        smoothness={0.75}
+        glare={0.35}
+        glareColor="#a855f7"
+        shadow={0.5}
+        radius={18}
+        backContent={backContent}
+        flipOnClick={true}
+        className="w-full border border-purple-900/20 shadow-[0_8px_30px_rgba(0,0,0,0.85)]"
+      >
+        {/* Layer 1: Dark Obsidian Vignette Overlay for Crisp Contrast */}
+        <TiltedCardLayer depth={12}>
+          <div className="absolute inset-0 bg-gradient-to-t from-[#020005]/95 via-[#020005]/50 to-transparent pointer-events-none" />
+          <div className="absolute inset-0 bg-purple-950/20 pointer-events-none" />
+        </TiltedCardLayer>
 
-      const img = new Image();
-      img.onerror = () => reject(new Error('الملف المحدد ليس صورة صالحة.'));
-      img.onload = () => {
-        const width = img.naturalWidth || img.width;
-        const height = img.naturalHeight || img.height;
-        const ratio = Math.min(1, maxDimension / Math.max(width, height, 1));
-        const targetW = Math.max(1, Math.round(width * ratio));
-        const targetH = Math.max(1, Math.round(height * ratio));
+        {/* Layer 2: 3D Floating Header Icon & Status */}
+        <TiltedCardLayer depth={30}>
+          <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+            <div className="w-8 h-8 rounded-xl bg-black/80 border border-purple-500/40 flex items-center justify-center shadow-[0_0_12px_rgba(168,85,247,0.4)]">
+              {renderIcon()}
+            </div>
 
-        const canvas = document.createElement('canvas');
-        canvas.width = targetW;
-        canvas.height = targetH;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(src);
-          return;
-        }
-        ctx.drawImage(img, 0, 0, targetW, targetH);
+            <span className="text-[10px] font-mono tracking-widest text-purple-300/80 bg-black/60 px-2 py-0.5 rounded-md border border-purple-900/40">
+              #{project.projectCode || 880 + index}
+            </span>
+          </div>
+        </TiltedCardLayer>
 
-        const mime = preservePng && file.type === 'image/png' ? 'image/png' : 'image/webp';
-        const result = canvas.toDataURL(mime, 0.82);
-        resolve(result);
-      };
-      img.src = src;
-    };
-    reader.readAsDataURL(file);
-  });
+        {/* Layer 3: 3D Floating Title & Subtitle */}
+        <TiltedCardLayer depth={35}>
+          <div className="absolute bottom-3 left-3 right-3 text-right pointer-events-none">
+            <span
+              className="text-[10px] font-mono tracking-widest text-purple-300/70 uppercase block drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]"
+            >
+              {project.titleEn}
+            </span>
+
+            <h3
+              className="text-base sm:text-lg font-bold text-white tracking-tight mt-0.5 drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]"
+              style={{ fontFamily: "'Cairo', sans-serif" }}
+            >
+              {project.title}
+            </h3>
+          </div>
+        </TiltedCardLayer>
+      </TiltedCard>
+    </div>
+  );
 };
