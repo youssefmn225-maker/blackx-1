@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ProjectShard } from '../types';
 import { TiltedProjectCard } from './TiltedProjectCard';
+import { useIsMobile } from '../mobile/useIsMobile';
+import { MobileProjectCards } from '../mobile/MobileProjectCards';
 
 interface ProjectGridProps {
   projects: ProjectShard[];
@@ -11,8 +13,18 @@ interface ProjectGridProps {
 export const ProjectGrid: React.FC<ProjectGridProps> = ({
   projects,
   onSelectProject,
-  onOpenContact,
 }) => {
+  const isMobile = useIsMobile();
+
+  if (isMobile) {
+    return (
+      <MobileProjectCards
+        projects={projects}
+        onSelectProject={onSelectProject}
+      />
+    );
+  }
+
   const handleCardClick = (project: ProjectShard, _index: number, e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget?.getBoundingClientRect?.();
     const clickPoint = { x: e.clientX, y: e.clientY };
@@ -26,7 +38,7 @@ export const ProjectGrid: React.FC<ProjectGridProps> = ({
     >
       <div className="relative w-full">
         {/* 
-          Central 2x4 Grid containing eight interactive 3D TiltedCards
+          Central 2x4 Grid containing eight interactive 3D TiltedCards (Desktop)
         */}
         <div
           id="obsidian-2x4-grid"
