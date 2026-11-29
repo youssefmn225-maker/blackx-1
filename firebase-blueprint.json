@@ -3,22 +3,89 @@
     "inquiries": {
       "title": "Customer Inquiries",
       "description": "Messages and requests submitted from prospective clients through the contact modal",
-      "type": "collection",
-      "schema": {
-        "type": "object",
-        "properties": {
-          "name": { "type": "string" },
-          "email": { "type": "string" },
-          "service": { "type": "string" },
-          "budget": { "type": "string" },
-          "message": { "type": "string" },
-          "projectTitle": { "type": "string" },
-          "projectCode": { "type": "number" },
-          "createdAt": { "type": "string" },
-          "status": { "type": "string" }
-        },
-        "required": ["name", "email", "message"]
-      }
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 180 },
+        "service": { "type": "string", "maxLength": 80 },
+        "budget": { "type": "string", "maxLength": 80 },
+        "message": { "type": "string", "maxLength": 4000 },
+        "projectTitle": { "type": "string", "maxLength": 200 },
+        "projectCode": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["new", "reviewed", "archived"] }
+      },
+      "required": ["name", "email", "message", "status"]
+    },
+    "projects": {
+      "title": "Studio Project Cards",
+      "description": "Portfolio project cards, front/back metadata, and full details managed from the Admin Backend",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "sortOrder": { "type": "number" },
+        "title": { "type": "string", "maxLength": 200 },
+        "titleEn": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["web", "mobile", "fullstack", "ai", "fintech"] },
+        "categoryLabel": { "type": "string", "maxLength": 200 },
+        "year": { "type": "string", "maxLength": 20 },
+        "client": { "type": "string", "maxLength": 200 },
+        "tagline": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "fullOverview": { "type": "string", "maxLength": 6000 },
+        "tags": { "type": "array" },
+        "colorAccent": { "type": "string", "maxLength": 32 },
+        "shardAngle": { "type": "number" },
+        "aspectRatio": { "type": "string", "maxLength": 20 },
+        "clipPathIndex": { "type": "number" },
+        "metrics": { "type": "array" },
+        "features": { "type": "array" },
+        "interactiveDemoType": { "type": "string", "enum": ["fintech", "saas", "health", "creative", "logistics", "ecommerce"] },
+        "mockupUrl": { "type": "string", "maxLength": 2000 },
+        "cardImageUrl": { "type": "string", "maxLength": 750000 },
+        "cardIcon": { "type": "string", "maxLength": 64 },
+        "hidden": { "type": "boolean" },
+        "backCtaLabel": { "type": "string", "maxLength": 120 },
+        "overviewHeading": { "type": "string", "maxLength": 200 },
+        "featuresHeading": { "type": "string", "maxLength": 200 },
+        "ctaTitle": { "type": "string", "maxLength": 250 },
+        "ctaSubtitle": { "type": "string", "maxLength": 500 },
+        "ctaButtonLabel": { "type": "string", "maxLength": 120 },
+        "qrImageUrl": { "type": "string", "maxLength": 750000 },
+        "projectUrl": { "type": "string", "maxLength": 2000 },
+        "projectCode": { "type": "number" },
+        "telegramChatUrl": { "type": "string", "maxLength": 2000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sortOrder", "title", "titleEn", "category", "categoryLabel", "year", "client", "tagline", "description", "fullOverview", "tags", "colorAccent", "shardAngle", "aspectRatio", "clipPathIndex", "metrics", "features", "interactiveDemoType", "updatedAt"]
+    },
+    "profileSettings": {
+      "title": "Studio Profile Settings",
+      "description": "Public profile header and social channels displayed in the Profile modal",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 180 },
+        "avatar": { "type": "string", "maxLength": 750000 },
+        "socials": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "avatar", "socials", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/inquiries" },
+      "description": "Client inquiry submissions from ContactModal"
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/projects" },
+      "description": "Published studio project cards synced across all devices"
+    },
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/profileSettings" },
+      "description": "Global site/profile settings (document id: profile)"
     }
   }
 }
