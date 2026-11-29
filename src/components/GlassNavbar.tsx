@@ -195,6 +195,7 @@ export default function GlassNavbar({ onOpenAbout, onOpenProfile, onAdminTrigger
                 <button
                   onClick={() => {
                     setMenuOpen(false);
+                    if (onOpenProfile) onOpenProfile();
                   }}
                   className="cursor-pointer rounded-full px-5 py-2.5 text-sm font-semibold text-white text-center"
                   style={ctaStyle}
