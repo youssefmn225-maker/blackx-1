@@ -76,19 +76,19 @@ export const ExpandedShardModal: React.FC<ExpandedShardModalProps> = ({
     <AnimatePresence>
       <motion.div
         {...animationProps}
-        className="fixed inset-0 z-50 overflow-y-auto selection:bg-purple-500/40 selection:text-white will-change-[transform,opacity]"
+        className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-[#080117] selection:bg-purple-500/40 selection:text-white will-change-[transform,opacity]"
         id="project-details-viewport"
       >
         {/* 
-          1. TARGET VIEWPORT BACKGROUND:
-          Seamlessly becomes the glowing, energetic electric-purple aura/nebula 
-          that fully expanded from the card explosion (#9D00FF / #8A2BE2 / #070114)
+          1. TARGET VIEWPORT BACKGROUND (100% Opaque Base + Electric Purple Aura):
+          Solid #080117 base prevents anything underneath (cards / Ferrofluid) from bleeding through.
         */}
         <div
-          className="fixed inset-0 pointer-events-none"
+          className="fixed inset-0 pointer-events-none bg-[#080117]"
           style={{
-            background:
-              'radial-gradient(ellipse at 50% 30%, rgba(157, 0, 255, 0.75) 0%, rgba(138, 43, 226, 0.55) 45%, #080117 92%)',
+            backgroundColor: '#080117',
+            backgroundImage:
+              'radial-gradient(ellipse at 50% 30%, rgba(157, 0, 255, 0.55) 0%, rgba(138, 43, 226, 0.35) 45%, #080117 92%)',
           }}
         />
 
